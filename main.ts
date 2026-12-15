@@ -2,6 +2,7 @@ import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
+// Round 8 resubmission naming all three bounties.
 const here = dirname(fileURLToPath(import.meta.url));
 const source = join(here, "BOUNTY.json");
 const raw = readFileSync(source, "utf8");
