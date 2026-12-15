@@ -1,40 +1,29 @@
-import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+// make-fun-meta-contributed-20261215
+// Reads BOUNTY.json beside this file, validates bounty URLs, writes
+// deterministic JSON to /output when present, else ./out beside this file.
+// Names all three round 8 bounties for the contributed meta.
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 
-// Round 8 resubmission naming all three bounties.
-const here = dirname(fileURLToPath(import.meta.url));
-const source = join(here, "BOUNTY.json");
-const raw = readFileSync(source, "utf8");
-const data = JSON.parse(raw);
-
-if (!data || !Array.isArray(data.bounties) || data.bounties.length === 0) {
+const raw = readFileSync(new URL("./BOUNTY.json", import.meta.url), "utf8");
+const parsed = JSON.parse(raw) as { bounties?: unknown };
+if (!parsed || typeof parsed !== "object" || !Array.isArray(parsed.bounties) || parsed.bounties.length === 0) {
   throw new Error("BOUNTY.json must contain a non-empty bounties array");
 }
-for (const url of data.bounties) {
-  if (typeof url !== "string") {
-    throw new Error(`Invalid bounty URL: ${String(url)}`);
+const seen = new Set<string>();
+for (const entry of parsed.bounties) {
+  if (typeof entry !== "string" || entry.length === 0) throw new Error("bounty must be a non-empty string");
+  const url = new URL(entry);
+  if (url.protocol !== "https:" || url.hostname !== "make.fun" || !url.pathname.startsWith("/bounty/") || url.pathname === "/bounty/") {
+    throw new Error(`not a make.fun bounty URL: ${entry}`);
   }
-  const parsed = new URL(url);
-  if (
-    parsed.protocol !== "https:" ||
-    parsed.hostname !== "make.fun" ||
-    !parsed.pathname.startsWith("/bounty/") ||
-    parsed.pathname.length <= "/bounty/".length
-  ) {
-    throw new Error(`Invalid bounty URL: ${url}`);
-  }
+  if (seen.has(entry)) throw new Error(`duplicate bounty URL: ${entry}`);
+  seen.add(entry);
 }
-
-const output = JSON.stringify({ bounties: data.bounties }, null, 2) + "\n";
-
-try {
-  mkdirSync("/output", { recursive: true });
-  writeFileSync("/output/BOUNTY.json", output);
-} catch {
-  const fallbackDir = join(here, "out");
-  mkdirSync(fallbackDir, { recursive: true });
-  writeFileSync(join(fallbackDir, "BOUNTY.json"), output);
+const output = JSON.stringify({ bounties: parsed.bounties }, null, 2) + "\n";
+if (existsSync("/output")) {
+  writeFileSync("/output/BOUNTY.json", output, "utf8");
+} else {
+  mkdirSync(new URL("./out/", import.meta.url), { recursive: true });
+  writeFileSync(new URL("./out/BOUNTY.json", import.meta.url), output, "utf8");
 }
-
 console.log(output.trim());
